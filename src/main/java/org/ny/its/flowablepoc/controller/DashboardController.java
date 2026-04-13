@@ -166,9 +166,7 @@ public class DashboardController {
                 view = "reviewSSNForm";
                 break;
             case ISSUES_REVIEW_TASK:
-
                 Map<String, Object> details = populateCaseDetailsForValidation(taskId, model);
-
                 model.addAttribute("person", details.get("person"));
                 model.addAttribute("ssnValid", details.get("SSN_Valid")); // "true"/"false"
                 model.addAttribute("incarceratedStatus", details.get("incarcerationStatus")); // e.g. "Incarcerated"

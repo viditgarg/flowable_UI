@@ -6,11 +6,12 @@ public final class ProcessFlowConstants {
 
     // HTML View pages
     public static final String REDIRECT_CASE_HOME = "redirect:/case/home";
+    public static final String CASE_BASE_URL = "http://localhost:9090/api";
 
-    public static final String SERVICE_REFERENCE_DATA_URL = "http://localhost:9090/api/reference/";
-    public static final String SERVICE_PROCESSES_URL = "http://localhost:9090/api/cases/processes";
-    public static final String SERVICE_TASKS_URL = "http://localhost:9090/api/cases/tasks";
-    public static final String SERVICE_BASE_URL = "http://localhost:9090/api/cases";
+    public static final String SERVICE_REFERENCE_DATA_URL = CASE_BASE_URL + "/reference/";// "http://localhost:9090/api/reference/";
+    public static final String SERVICE_PROCESSES_URL = CASE_BASE_URL + "/cases/processes";
+    public static final String SERVICE_TASKS_URL = CASE_BASE_URL + "/cases/tasks";
+    public static final String SERVICE_BASE_URL = CASE_BASE_URL + "/cases";
 
     // Prevent instantiation
     private ProcessFlowConstants() {
