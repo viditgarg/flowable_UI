@@ -7,11 +7,16 @@ public final class ProcessFlowConstants {
     // HTML View pages
     public static final String REDIRECT_CASE_HOME = "redirect:/case/home";
     public static final String CASE_BASE_URL = "http://localhost:9090/api";
+    public static final String TENANT_BASE_URL = "http://localhost:9090/api/tenant";
 
     public static final String SERVICE_REFERENCE_DATA_URL = CASE_BASE_URL + "/reference/";// "http://localhost:9090/api/reference/";
     public static final String SERVICE_PROCESSES_URL = CASE_BASE_URL + "/cases/processes";
     public static final String SERVICE_TASKS_URL = CASE_BASE_URL + "/cases/tasks";
     public static final String SERVICE_BASE_URL = CASE_BASE_URL + "/cases";
+
+    public static final String REDIRECT_EECM_CASE_HOME = "redirect:/eecm/cases";
+    public static final String REDIRECT_FM_CASE_HOME = "redirect:/fm/cases";
+    public static final String REDIRECT_CASE_HOME_DEFAULT = "redirect:/ui/home";
 
     // Prevent instantiation
     private ProcessFlowConstants() {
@@ -67,5 +72,10 @@ public final class ProcessFlowConstants {
     public static final String ATTRIBUTE_NAME_GENDERS = "genders";
     public static final String ATTRIBUTE_NAME_PERSON = "person";
     public static final String ATTRIBUTE_NAME_INCARCERATION_OPTIONS = "incarcerationOptions";
+
+    // Application Ids
+    public static final String EECM_APP_ID = "EECM_APP";
+    public static final String CASE_APP_ID = "CASE_APP";
+    public static final String FM_APP_ID = "FM_APP";
 
 }

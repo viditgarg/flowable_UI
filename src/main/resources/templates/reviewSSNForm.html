@@ -81,6 +81,12 @@
 
             </div>
         </div>
-
-        <button type="submit" class="btn btn-success">Update SSN Status</button>
+        <!-- Buttons -->
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-success w-100">Update SSN Status</button>
+            <button type="submit" th:formaction="@{/ui/case/cancelReviewTask}" formmethod="post"
+                class="btn btn-warning shadow-sm w-50">
+                Cancel
+            </button>
+        </div>
     </form>

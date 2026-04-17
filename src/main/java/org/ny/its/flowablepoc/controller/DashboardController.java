@@ -1,26 +1,6 @@
 package org.ny.its.flowablepoc.controller;
 
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ADDRESS_ENTRY_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ADDRESS_REVIEW_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_GENDERS;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_INCARCERATION_OPTIONS;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_PERSON;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_PROCESSES;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_TASKS;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.CASE_DETAILS_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.CITY;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.DOCCS_MANUAL_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.FINAL_REVIEW_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ISSUES_REVIEW_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.POSTAL_CODE;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SERVICE_BASE_URL;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SERVICE_PROCESSES_URL;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SERVICE_REFERENCE_DATA_URL;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SERVICE_TASKS_URL;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SSN_MANUAL_TASK;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.STATE;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.STREET;
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.UPDATED_POSTAL_CODE;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.*;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -30,9 +10,11 @@ import java.util.Map;
 import org.ny.its.flowablepoc.dto.Person;
 import org.ny.its.flowablepoc.dto.ProcessDTO;
 import org.ny.its.flowablepoc.dto.TaskDTO;
+import org.ny.its.flowablepoc.service.CaseService;
 import org.ny.its.flowablepoc.service.UtilityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -47,6 +29,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestTemplate;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
 import jakarta.validation.Valid;
 
 @Controller
@@ -57,6 +43,10 @@ public class DashboardController {
 
     private final RestTemplate restTemplate;
     private final UtilityService utilityService;
+
+    @Autowired
+    private CaseService caseService;
+
     public static final String REDIRECT_CASE_HOME_N = "redirect:/ui/home";
 
     public DashboardController(RestTemplate restTemplate, UtilityService utilityService) {
@@ -107,28 +97,31 @@ public class DashboardController {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Person> request = new HttpEntity<>(person, headers);
 
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.registerModule(new JavaTimeModule());
+        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+        try {
+            String json = mapper.writeValueAsString(person);
+            log.info("Working fine OUTGOING JSON: " + json);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
         ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
-        System.out.println(response);
+        log.info(response.getBody());
         return REDIRECT_CASE_HOME_N;
 
     }
 
     @PostMapping("/tasks/complete")
     public String completeTask(@RequestParam String taskId, Model model) {
-        String url = SERVICE_TASKS_URL + "/" + taskId + "/complete";
-
-        // If you want to pass variables
+        String view = getNextViewForm(taskId);
         Map<String, Object> variables = new HashMap<>();
-        variables.put("approved", true); // example
+        restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
+        return view;
 
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(variables, headers);
-
-        restTemplate.postForObject(url, request, String.class);
-
-        return REDIRECT_CASE_HOME_N;
     }
 
     @SuppressWarnings("null")
@@ -139,7 +132,7 @@ public class DashboardController {
 
         String view = REDIRECT_CASE_HOME_N;
 
-        Map<String, Object> caseDetails = populateCaseDetailsForValidation(taskId, model);
+        Map<String, Object> caseDetails = this.utilityService.populateCaseDetailsForValidation(taskId, model);
         // Add all to model
         model.addAllAttributes(caseDetails);
 
@@ -154,7 +147,7 @@ public class DashboardController {
                 break;
             case FINAL_REVIEW_TASK:
 
-                model.addAllAttributes(populateAddressDetailsForValidation(taskId, model));
+                model.addAllAttributes(this.utilityService.populateAddressDetailsForValidation(taskId, model));
                 view = "finalReviewForm";
                 break;
             case SSN_MANUAL_TASK:
@@ -166,7 +159,7 @@ public class DashboardController {
                 view = "reviewSSNForm";
                 break;
             case ISSUES_REVIEW_TASK:
-                Map<String, Object> details = populateCaseDetailsForValidation(taskId, model);
+                Map<String, Object> details = this.utilityService.populateCaseDetailsForValidation(taskId, model);
                 model.addAttribute("person", details.get("person"));
                 model.addAttribute("ssnValid", details.get("SSN_Valid")); // "true"/"false"
                 model.addAttribute("incarceratedStatus", details.get("incarcerationStatus")); // e.g. "Incarcerated"
@@ -178,7 +171,8 @@ public class DashboardController {
                 break;
             case ADDRESS_REVIEW_TASK:
                 // populateAddressDetails(task, model);
-                Map<String, Object> addressDetails = populateAddressDetailsForValidation(taskId, model);
+                Map<String, Object> addressDetails = this.utilityService.populateAddressDetailsForValidation(taskId,
+                        model);
                 model.addAllAttributes(addressDetails);
                 view = "addressReviewForm";
                 break;
@@ -194,13 +188,12 @@ public class DashboardController {
     @PostMapping("/case/completeSSNReview")
     public String completeSSNReview(@RequestParam String taskId,
             @ModelAttribute Person person) {
-
+        String view = getNextViewForm(taskId);
         Map<String, Object> variables = new HashMap<>();
         variables.put("SSN_Valid", person.getUpdateSSNValid());
-
         restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
 
-        return REDIRECT_CASE_HOME_N;
+        return view;
     }
 
     @SuppressWarnings("null")
@@ -208,50 +201,27 @@ public class DashboardController {
     public String completeIncarcerationReview(@RequestParam String taskId,
             @ModelAttribute Person person) {
 
-        System.out.println("Selected Incarceration Value: " + person.getUpdateIncarcerationStatus());
+        log.info("Selected Incarceration Value: " + person.getUpdateIncarcerationStatus());
+        // return REDIRECT_CASE_HOME_N;
+        String tenantId = caseService.getTenantId(taskId);
 
         Map<String, Object> variables = new HashMap<>();
         variables.put("incarcerationStatus", person.getUpdateIncarcerationStatus());
 
         restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
 
-        return REDIRECT_CASE_HOME_N;
-    }
-
-    @SuppressWarnings("null")
-    @PostMapping("/case/completeIssuesReviewTask")
-    public String completeIssuesReviewTask(@RequestParam String taskId,
-            @ModelAttribute Person person) {
-
-        Map<String, Object> variables = new HashMap<>();
-        restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
-
-        return REDIRECT_CASE_HOME_N;
+        return utilityService.getViewForTenant(tenantId);
     }
 
     @SuppressWarnings("null")
     @PostMapping("/case/completeCaseReviewTask")
     public String completeCaseReviewTask(@RequestParam String taskId,
             @ModelAttribute Person person) {
-
+        String view = getNextViewForm(taskId);
         Map<String, Object> variables = new HashMap<>();
         restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
 
-        return REDIRECT_CASE_HOME_N;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> populateCaseDetailsForValidation(String taskId, Model model) {
-        String caseDetailsUrl = SERVICE_TASKS_URL + "/" + taskId + "/case-details";
-        // Call case details API
-        return restTemplate.getForObject(caseDetailsUrl, Map.class);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> populateAddressDetailsForValidation(String taskId, Model model) {
-        String addressDetailsUrl = SERVICE_TASKS_URL + "/" + taskId + "/address-details";
-        // Call case details API
-        return restTemplate.getForObject(addressDetailsUrl, Map.class);
+        return view;
     }
 
     @PostMapping("/case/completeAddressTask")
@@ -262,6 +232,7 @@ public class DashboardController {
             @RequestParam String postalCode,
             @RequestParam(required = false) String updatePostalCode) {
 
+        String view = getNextViewForm(taskId);
         String url = SERVICE_TASKS_URL + "/" + taskId + "/complete-address";
 
         Map<String, Object> request = new HashMap<>();
@@ -273,16 +244,37 @@ public class DashboardController {
 
         restTemplate.postForObject(url, request, String.class);
 
-        return REDIRECT_CASE_HOME_N;
+        return view;
     }
 
     @SuppressWarnings("null")
     @PostMapping("/case/completeAddressReview")
     public String completeAddressReview(@RequestParam String taskId) {
+        String view = getNextViewForm(taskId);
         Map<String, Object> variables = new HashMap<>();
         restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
 
-        return REDIRECT_CASE_HOME_N;
+        return view;
+    }
+
+    @SuppressWarnings("null")
+    @PostMapping("/case/completeIssuesReviewTask")
+    public String completeIssuesReviewTask(@RequestParam String taskId,
+            @ModelAttribute Person person) {
+        String view = getNextViewForm(taskId);
+        Map<String, Object> variables = new HashMap<>();
+        restTemplate.postForObject(utilityService.prepareTaskCompleteURL(taskId), variables, String.class);
+
+        return view;
+    }
+
+    @PostMapping("/case/cancelReviewTask")
+    public String completeIssuesReview(@RequestParam String taskId) {
+        return this.getNextViewForm(taskId);
+    }
+
+    private String getNextViewForm(String taskId) {
+        return this.utilityService.getViewForTenant(this.caseService.getTenantId(taskId));
     }
 
 }

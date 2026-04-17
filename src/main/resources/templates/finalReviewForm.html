@@ -95,22 +95,25 @@
                 </div>
 
                 <!-- Confirmation -->
+                <!-- commenting out this for now 
                 <div class="form-check mb-4">
                     <input class="form-check-input" type="checkbox" name="confirm" required>
                     <label class="form-check-label">
                         I confirm that the above details are correct
                     </label>
                 </div>
+                -->
 
                 <!-- Buttons -->
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-success w-100">
-                        Submit Case
+                        Complete Case
                     </button>
 
-                    <a href="/ui/home" class="btn btn-outline-secondary w-100">
+                    <button type="submit" th:formaction="@{/ui/case/cancelReviewTask}" formmethod="post"
+                        class="btn btn-warning shadow-sm w-50">
                         Cancel
-                    </a>
+                    </button>
                 </div>
 
             </form>

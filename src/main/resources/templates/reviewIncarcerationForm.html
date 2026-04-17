@@ -81,6 +81,13 @@
                 </select>
             </div>
         </div>
+        <!-- buttons -->
+        <div class="d-flex gap-2">
 
-        <button type="submit" class="btn btn-success">Update Incarceration Status</button>
+            <button type="submit" class="btn btn-success w-100">Update Incarceration Status</button>
+            <button type="submit" th:formaction="@{/ui/case/cancelReviewTask}" formmethod="post"
+                class="btn btn-warning shadow-sm w-50">
+                Cancel
+            </button>
+        </div>
     </form>

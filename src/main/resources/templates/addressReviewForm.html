@@ -68,7 +68,14 @@
                             readonly>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary">Confirm</button>
+                <!-- Buttons -->
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Confirm</button>
+                    <button type="submit" th:formaction="@{/ui/case/cancelReviewTask}" formmethod="post"
+                        class="btn btn-warning shadow-sm">
+                        Back to Home
+                    </button>
+                </div>
             </form>
         </div>
     </div>

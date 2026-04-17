@@ -112,9 +112,11 @@
                 Reject Case
             </button>
 
-            <a href="/ui/home" class="btn btn-outline-secondary w-100">
-                Cancel
-            </a>
+            <button type="submit" th:formaction="@{/ui/case/cancelReviewTask}" formmethod="post"
+                class="btn btn-warning shadow-sm w-100">
+                Back to Home
+            </button>
+
         </div>
 
     </form>

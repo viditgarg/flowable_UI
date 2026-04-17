@@ -1,35 +1,153 @@
 package org.ny.its.flowablepoc.service;
 
-import lombok.RequiredArgsConstructor;
-import org.flowable.engine.HistoryService;
-import org.flowable.engine.IdentityService;
-import org.flowable.engine.RuntimeService;
-import org.flowable.engine.TaskService;
-import org.flowable.engine.runtime.ProcessInstance;
-import org.flowable.task.api.Task;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.client.RestTemplate;
+
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ADDRESS_ENTRY_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ADDRESS_REVIEW_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_GENDERS;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_INCARCERATION_OPTIONS;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ATTRIBUTE_NAME_PERSON;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.CASE_DETAILS_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.DOCCS_MANUAL_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.FINAL_REVIEW_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.ISSUES_REVIEW_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.REDIRECT_EECM_CASE_HOME;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SERVICE_REFERENCE_DATA_URL;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SERVICE_TASKS_URL;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.SSN_MANUAL_TASK;
+import static org.ny.its.flowablepoc.util.ProcessFlowConstants.TENANT_BASE_URL;
+
+import java.util.List;
+import java.util.Map;
+
+import org.ny.its.flowablepoc.controller.FMCaseController;
 import org.ny.its.flowablepoc.dto.Person;
 import org.ny.its.flowablepoc.dto.ProcessDTO;
 import org.ny.its.flowablepoc.dto.TaskDTO;
-import org.ny.its.flowablepoc.entity.PersonEntity;
-import org.ny.its.flowablepoc.exception.DuplicateSsnException;
-import org.ny.its.flowablepoc.repository.PersonRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.ui.Model;
-
-import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-
-import static org.ny.its.flowablepoc.util.ProcessFlowConstants.CASE_REGISTRATION_V5;
 
 @Service
-@RequiredArgsConstructor
 public class CaseService {
+    private final Logger log = LoggerFactory.getLogger(FMCaseController.class);
+
+    private final RestTemplate restTemplate;
+
+    private final UtilityService utilityService;
+
+    public CaseService(RestTemplate restTemplate, UtilityService utilityService) {
+        this.restTemplate = restTemplate;
+        this.utilityService = utilityService;
+    }
+
+    public String getTenantId(String taskId) {
+        String tenantIdUrl = SERVICE_TASKS_URL + "/" + taskId + "/tenantId";
+        return restTemplate.getForObject(tenantIdUrl, String.class);
+    }
+
+    public List<ProcessDTO> getAppRuningProcesses(String tenantId) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("App-Id", tenantId); // EECM_APP_ID
+
+        HttpEntity<Void> entity = new HttpEntity<>(headers);
+        @SuppressWarnings("null")
+        ResponseEntity<List<ProcessDTO>> processes = restTemplate.exchange(
+                TENANT_BASE_URL + "/processes",
+                HttpMethod.GET,
+                entity,
+                new ParameterizedTypeReference<List<ProcessDTO>>() {
+                });
+        return processes.getBody();
+    }
+
+    public List<TaskDTO> getAppPendingTasks(String tenantId) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("App-Id", tenantId); // EECM_APP_ID
+
+        HttpEntity<Void> entity = new HttpEntity<>(headers);
+        @SuppressWarnings("null")
+        ResponseEntity<List<TaskDTO>> tasks = restTemplate.exchange(
+                TENANT_BASE_URL + "/tasks",
+                HttpMethod.GET,
+                entity,
+                new ParameterizedTypeReference<List<TaskDTO>>() {
+                });
+        return tasks.getBody();
+    }
+
+    // public String newCaseRegistration(Model model) {
+
+    // model.addAttribute(ATTRIBUTE_NAME_PERSON, new Person());
+    // model.addAttribute(ATTRIBUTE_NAME_GENDERS,
+    // utilityService.getReferenceDataForGenders());
+    // return "newCase";
+    // }
+
+    public String reviewTask(String taskId, Model model, String tenantId) {
+        String url = SERVICE_TASKS_URL + "/" + taskId + "/taskDefinitionKey";
+        String taskDefinitionKey = restTemplate.getForObject(url, String.class);
+
+        String view = null;
+
+        Map<String, Object> caseDetails = this.utilityService.populateCaseDetailsForValidation(taskId, model);
+        // Add all to model
+        model.addAllAttributes(caseDetails);
+
+        switch (taskDefinitionKey) {
+            case CASE_DETAILS_TASK:
+                model.addAttribute(ATTRIBUTE_NAME_GENDERS, utilityService.getReferenceDataForGenders());
+                view = "validateCaseForm";
+                break;
+            case DOCCS_MANUAL_TASK:
+                model.addAttribute(ATTRIBUTE_NAME_INCARCERATION_OPTIONS, utilityService.getIncarcerationOptions());
+                view = "reviewIncarcerationForm";
+                break;
+            case FINAL_REVIEW_TASK:
+
+                model.addAllAttributes(this.utilityService.populateAddressDetailsForValidation(taskId, model));
+                view = "finalReviewForm";
+                break;
+            case SSN_MANUAL_TASK:
+
+                @SuppressWarnings("unchecked")
+                List<String> ssnOptions = restTemplate.getForObject(SERVICE_REFERENCE_DATA_URL + "ssn-validation",
+                        List.class);
+                model.addAttribute("ssnOptions", ssnOptions);
+                view = "reviewSSNForm";
+                break;
+            case ISSUES_REVIEW_TASK:
+                Map<String, Object> details = this.utilityService.populateCaseDetailsForValidation(taskId, model);
+                model.addAttribute("person", details.get("person"));
+                model.addAttribute("ssnValid", details.get("SSN_Valid")); // "true"/"false"
+                model.addAttribute("incarceratedStatus", details.get("incarcerationStatus")); // e.g. "Incarcerated"
+                model.addAttribute("taskId", taskId);
+                view = "issuesReviewForm";
+                break;
+            case ADDRESS_ENTRY_TASK:
+                view = "addressForm";
+                break;
+            case ADDRESS_REVIEW_TASK:
+                // populateAddressDetails(task, model);
+                Map<String, Object> addressDetails = this.utilityService.populateAddressDetailsForValidation(taskId,
+                        model);
+                model.addAllAttributes(addressDetails);
+                view = "addressReviewForm";
+                break;
+            default:
+                log.info("Default Switch Case, task key::" + taskDefinitionKey);
+
+        }
+        return view;
+        // workflowTaskService.completeTask(taskId, processInstanceId, model);
+    }
     /*
      * private final Logger log = LoggerFactory.getLogger(CaseService.class);
      * private final RuntimeService runtimeService;

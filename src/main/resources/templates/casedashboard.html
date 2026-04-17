@@ -40,9 +40,9 @@
 
         <!--  Header + Action -->
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h3>Case Dashboard</h3>
+            <h3>EECM Case Dashboard</h3>
 
-            <form th:action="@{/case/new_registration}" method="get">
+            <form th:action="@{/eecm/case/new_registration}" method="get">
                 <button type="submit" class="btn btn-warning shadow-sm">
                     + Register New Case
                 </button>
@@ -139,7 +139,7 @@
 
                         <td class="text-end">
 
-                            <form th:action="@{/case/tasks/complete}" method="post" class="d-inline">
+                            <form th:action="@{/eecm/task/review}" method="post" class="d-inline">
                                 <input type="hidden" name="taskId" th:value="${t.id}" />
                                 <input type="hidden" name="processInstanceId" th:value="${t.processInstanceId}" />
 
